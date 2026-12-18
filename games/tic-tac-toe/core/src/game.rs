@@ -318,3 +318,107 @@ mod tests {
         );
     }
 }
+
+/// Kani proof harnesses. Run with `cargo kani -p tic-tac-toe-core`.
+///
+/// Each harness plays up to nine moves chosen by the model checker, so the
+/// properties hold for every possible sequence of moves, not just sampled ones.
+#[cfg(kani)]
+mod verification {
+    use super::*;
+
+    const MAX_MOVES: usize = 9;
+
+    fn count(game: &Game, player: Player) -> usize {
+        game.board
+            .iter()
+            .flatten()
+            .filter(|cell| **cell == Some(player))
+            .count()
+    }
+
+    /// Plays `MAX_MOVES` in-bounds symbolic moves, ignoring rejected ones.
+    fn symbolic_game() -> Game {
+        let mut game = Game::new();
+        for _ in 0..MAX_MOVES {
+            let row: usize = kani::any();
+            let col: usize = kani::any();
+            kani::assume(row < 3 && col < 3);
+            let _ = game.place_mark(row, col);
+        }
+        game
+    }
+
+    /// `place_mark` accepts any `(row, col)` without panicking, and its result
+    /// matches the board: `Ok` fills one empty cell with the mover's mark, and
+    /// every `Err` leaves the game untouched for the stated reason.
+    #[kani::proof]
+    #[kani::unwind(11)]
+    fn place_mark_is_total_and_consistent() {
+        let mut game = Game::new();
+        for _ in 0..MAX_MOVES {
+            let row: usize = kani::any();
+            let col: usize = kani::any();
+            let before = game.clone();
+
+            match game.place_mark(row, col) {
+                Ok(()) => {
+                    assert!(row < 3 && col < 3);
+                    assert!(before.phase == Phase::Playing);
+                    assert!(before.board[row][col].is_none());
+                    assert!(game.board[row][col] == Some(before.turn));
+                }
+                Err(MoveError::GameOver) => {
+                    assert!(before.phase != Phase::Playing);
+                    assert!(game == before);
+                }
+                Err(MoveError::OutOfBounds { row: r, col: c }) => {
+                    assert!(r == row && c == col);
+                    assert!(row >= 3 || col >= 3);
+                    assert!(game == before);
+                }
+                Err(MoveError::Occupied { row: r, col: c }) => {
+                    assert!(r == row && c == col);
+                    assert!(row < 3 && col < 3);
+                    assert!(before.board[row][col].is_some());
+                    assert!(game == before);
+                }
+            }
+        }
+    }
+
+    /// X moves first and players alternate, so X never trails O and never
+    /// leads by more than one mark.
+    #[kani::proof]
+    #[kani::unwind(11)]
+    fn mark_counts_stay_balanced() {
+        let game = symbolic_game();
+        let x = count(&game, Player::X);
+        let o = count(&game, Player::O);
+        assert!(x == o || x == o + 1);
+    }
+
+    /// The phase always agrees with the board.
+    #[kani::proof]
+    #[kani::unwind(11)]
+    fn phase_matches_board() {
+        let game = symbolic_game();
+        match game.phase {
+            Phase::Won { winner, line } => {
+                for (r, c) in line {
+                    assert!(r < 3 && c < 3);
+                    assert!(game.board[r][c] == Some(winner));
+                }
+            }
+            Phase::Draw => {
+                assert!(game.board.iter().flatten().all(Option::is_some));
+                assert!(game.winning_line(Player::X).is_none());
+                assert!(game.winning_line(Player::O).is_none());
+            }
+            Phase::Playing => {
+                assert!(game.winning_line(Player::X).is_none());
+                assert!(game.winning_line(Player::O).is_none());
+            }
+        }
+    }
+}

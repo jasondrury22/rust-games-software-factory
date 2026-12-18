@@ -27,3 +27,12 @@ jobs:
       - run: cargo check -p star-barrage-wasm --target wasm32-unknown-unknown
       - run: cargo check -p paddle-ball-wasm --target wasm32-unknown-unknown
       - run: cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
+
+  kani:
+    name: Kani proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: model-checking/kani-github-action@v1.1
+        with:
+          args: -p tic-tac-toe-core
