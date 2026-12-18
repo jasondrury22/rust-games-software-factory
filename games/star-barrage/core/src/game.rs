@@ -807,3 +807,111 @@ mod tests {
         }
     }
 }
+
+/// Kani proof harnesses. Run with `cargo kani -p star-barrage-core`.
+///
+/// Float inputs are bounded and NaN-free to keep the solver fast.
+#[cfg(kani)]
+mod verification {
+    use super::*;
+
+    fn any_rect() -> Rect {
+        let r: Rect = (kani::any(), kani::any(), kani::any(), kani::any());
+        for v in [r.0, r.1, r.2, r.3] {
+            kani::assume(v > -1000.0 && v < 1000.0);
+        }
+        r
+    }
+
+    fn any_formation() -> Formation {
+        let mut f = Formation::new();
+        f.alive = kani::any();
+        f
+    }
+
+    /// Fewer living raiders never means a slower march.
+    #[kani::proof]
+    fn formation_speed_is_non_increasing() {
+        let a: u32 = kani::any();
+        let b: u32 = kani::any();
+        kani::assume(a <= b);
+        assert!(formation_speed(a) >= formation_speed(b));
+        assert!(formation_speed(a) >= RAIDER_BASE_SPEED);
+    }
+
+    #[kani::proof]
+    fn row_points_are_ten_twenty_or_thirty() {
+        let p = row_points(kani::any());
+        assert!(p == 10 || p == 20 || p == 30);
+    }
+
+    /// `alive_columns` is `None` exactly when no raider lives, and otherwise
+    /// brackets every living raider.
+    #[kani::proof]
+    #[kani::unwind(57)]
+    fn alive_columns_bracket_living_raiders() {
+        let f = any_formation();
+        match f.alive_columns() {
+            None => assert!(f.alive_count() == 0),
+            Some((min, max)) => {
+                assert!(min <= max && max < RAIDER_COLS);
+                assert!((0..RAIDER_ROWS).any(|r| f.alive[r][min]));
+                assert!((0..RAIDER_ROWS).any(|r| f.alive[r][max]));
+                for r in 0..RAIDER_ROWS {
+                    for c in 0..RAIDER_COLS {
+                        if f.alive[r][c] {
+                            assert!(min <= c && c <= max);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `nth_alive_position` finds a raider exactly when `n` is below the
+    /// living count.
+    #[kani::proof]
+    #[kani::unwind(57)]
+    fn nth_alive_position_matches_alive_count() {
+        let f = any_formation();
+        let n: u32 = kani::any();
+        assert!(f.nth_alive_position(n).is_some() == (n < f.alive_count()));
+    }
+
+    #[kani::proof]
+    fn overlaps_is_symmetric() {
+        let a = any_rect();
+        let b = any_rect();
+        assert!(overlaps(a, b) == overlaps(b, a));
+    }
+
+    /// A swept bullet rectangle contains the bullet's current top edge and
+    /// has positive height.
+    #[kani::proof]
+    fn swept_rect_covers_bullet() {
+        let b = Bullet {
+            x: 0.0,
+            y: kani::any(),
+            vy: kani::any(),
+        };
+        let dt: f32 = kani::any();
+        kani::assume(b.y > -1000.0 && b.y < 1000.0);
+        kani::assume(b.vy > -300.0 && b.vy < 300.0);
+        kani::assume(dt >= 0.0 && dt <= MAX_DT);
+        let r = swept_rect(&b, dt);
+        assert!(r.1 <= b.y);
+        assert!(r.3 > 0.0);
+    }
+
+    /// A clipped rectangle always lies inside the playfield and is non-empty.
+    #[kani::proof]
+    fn clip_to_field_stays_in_field() {
+        let rect = any_rect();
+        let color = Color { r: 0, g: 0, b: 0 };
+        if let Some(c) = clip_to_field(rect, color) {
+            assert!(c.x >= 0.0 && c.y >= 0.0);
+            assert!(c.x < FIELD_W && c.y < FIELD_H);
+            assert!(c.w > 0.0 && c.h > 0.0);
+        }
+    }
+}

@@ -56,3 +56,23 @@ mod tests {
         assert_eq!(r.next_range(0), 0);
     }
 }
+
+/// Kani proof harnesses. Run with `cargo kani -p star-barrage-core`.
+#[cfg(kani)]
+mod verification {
+    use super::*;
+
+    /// `next_range(n)` stays in `0..n` for every seed and every `n`, and
+    /// returns 0 for `n == 0`.
+    #[kani::proof]
+    fn next_range_is_in_bounds() {
+        let mut rng = Rng::new(kani::any());
+        let n: u32 = kani::any();
+        let v = rng.next_range(n);
+        if n == 0 {
+            assert!(v == 0);
+        } else {
+            assert!(v < n);
+        }
+    }
+}

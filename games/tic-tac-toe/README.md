@@ -54,6 +54,7 @@ cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
 - `place_mark` never panics for any row and column, and every rejected move leaves the game unchanged.
 - X never trails O and never leads by more than one mark.
 - The game phase (playing, won, draw) always agrees with the board.
+- core/src/layout.rs: hit_test never panics and only names cells on the 3x3 board, and every cell centre hits its own cell.
 
 Kani runs on Linux and macOS only (use WSL on Windows). CI runs it on every pull request.
 
