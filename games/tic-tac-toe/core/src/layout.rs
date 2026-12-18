@@ -114,3 +114,30 @@ mod tests {
         assert_eq!(hit_test(b.x + 1.0, b.y + 1.0), Hit::Reset);
     }
 }
+
+/// Kani proof harnesses. Run with `cargo kani -p tic-tac-toe-core`.
+#[cfg(kani)]
+mod verification {
+    use super::*;
+
+    /// For any point, including NaN and infinities, `hit_test` returns
+    /// without panicking and never names a cell outside the 3x3 board.
+    #[kani::proof]
+    fn hit_test_only_names_board_cells() {
+        let x: f32 = kani::any();
+        let y: f32 = kani::any();
+        if let Hit::Cell { row, col } = hit_test(x, y) {
+            assert!(row < 3 && col < 3);
+        }
+    }
+
+    /// The centre of every cell hits that cell.
+    #[kani::proof]
+    fn cell_centers_hit_their_cells() {
+        let row: usize = kani::any();
+        let col: usize = kani::any();
+        kani::assume(row < 3 && col < 3);
+        let r = cell_rect(row, col);
+        assert!(hit_test(r.x + r.w / 2.0, r.y + r.h / 2.0) == Hit::Cell { row, col });
+    }
+}

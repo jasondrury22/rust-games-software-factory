@@ -478,3 +478,87 @@ mod tests {
         assert!(!is_suppressed(false, true));
     }
 }
+
+/// Kani proof harnesses. Run with `cargo kani -p paddle-ball-core`.
+///
+/// Inputs are bounded and NaN-free to keep float reasoning cheap.
+/// `resolve_paddle_collision` and `update` are not proved because they call
+/// `sin`, `cos` and `sqrt`.
+#[cfg(kani)]
+mod verification {
+    use super::*;
+
+    fn any_dir() -> Dir {
+        match kani::any::<u8>() % 3 {
+            0 => Dir::Up,
+            1 => Dir::Down,
+            _ => Dir::None,
+        }
+    }
+
+    /// A paddle that starts inside the window stays inside it.
+    #[kani::proof]
+    fn move_paddle_stays_in_window() {
+        let y: f32 = kani::any();
+        kani::assume(y >= 0.0 && y <= WINDOW_HEIGHT - PADDLE_HEIGHT);
+        let dt: f32 = kani::any();
+        kani::assume(dt >= 0.0 && dt <= 0.1);
+        let moved = move_paddle(Paddle { y }, any_dir(), dt);
+        assert!(moved.y >= 0.0 && moved.y <= WINDOW_HEIGHT - PADDLE_HEIGHT);
+    }
+
+    /// After a wall bounce the ball is inside the window and moving away
+    /// from the wall it touched.
+    #[kani::proof]
+    fn wall_collision_keeps_ball_inside() {
+        let y: f32 = kani::any();
+        let vy: f32 = kani::any();
+        kani::assume(y > -1000.0 && y < 2000.0);
+        kani::assume(vy > -2000.0 && vy < 2000.0);
+        let ball = Ball {
+            x: 0.0,
+            y,
+            vx: 0.0,
+            vy,
+        };
+        let r = resolve_wall_collision(ball);
+        assert!(r.y >= 0.0 && r.y <= WINDOW_HEIGHT - BALL_SIZE);
+        if ball.y <= 0.0 {
+            assert!(r.vy >= 0.0);
+        } else if ball.y + BALL_SIZE >= WINDOW_HEIGHT {
+            assert!(r.vy <= 0.0);
+        } else {
+            assert!(r == ball);
+        }
+    }
+
+    /// Scoring side agrees with where the ball left the window.
+    #[kani::proof]
+    fn scoring_matches_ball_position() {
+        let x: f32 = kani::any();
+        kani::assume(!x.is_nan());
+        let ball = Ball {
+            x,
+            y: 0.0,
+            vx: 0.0,
+            vy: 0.0,
+        };
+        match check_scoring(&ball) {
+            Some(Side::Right) => assert!(x + BALL_SIZE < 0.0),
+            Some(Side::Left) => assert!(x > WINDOW_WIDTH),
+            None => assert!(x + BALL_SIZE >= 0.0 && x <= WINDOW_WIDTH),
+        }
+    }
+
+    /// A winner is named exactly when a score has reached `WINNING_SCORE`.
+    #[kani::proof]
+    fn winner_requires_winning_score() {
+        let left: u32 = kani::any();
+        let right: u32 = kani::any();
+        match check_winner(left, right) {
+            Some(Side::Left) => assert!(left >= WINNING_SCORE),
+            Some(Side::Right) => assert!(right >= WINNING_SCORE && left < WINNING_SCORE),
+            None => assert!(left < WINNING_SCORE && right < WINNING_SCORE),
+        }
+    }
+}
