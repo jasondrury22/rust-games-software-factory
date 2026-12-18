@@ -47,6 +47,8 @@ web-sys = { version = "0.3", features = [
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+# `kani` is set by the Kani verifier when it compiles proof harnesses.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"

@@ -46,3 +46,19 @@ Then open <http://localhost:8080/>. `wasm-pack` writes its output to `wasm/pkg/`
 cargo test -p tic-tac-toe-core
 cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
 ```
+
+### Formal verification
+
+`core/src/game.rs` has [Kani](https://model-checking.github.io/kani/) proof harnesses. Kani checks them for every possible sequence of moves, not just sampled ones. They prove that:
+
+- `place_mark` never panics for any row and column, and every rejected move leaves the game unchanged.
+- X never trails O and never leads by more than one mark.
+- The game phase (playing, won, draw) always agrees with the board.
+
+Kani runs on Linux and macOS only (use WSL on Windows). CI runs it on every pull request.
+
+```sh
+cargo install --locked kani-verifier
+cargo kani setup
+cargo kani -p tic-tac-toe-core
+```
