@@ -10,6 +10,9 @@ members = [
     "games/tic-tac-toe/core",
     "games/tic-tac-toe/desktop",
     "games/tic-tac-toe/wasm",
+    "games/space-attack/core",
+    "games/space-attack/desktop",
+    "games/space-attack/wasm",
     # __WORKSPACE_MEMBERS__
 ]
 default-members = [
@@ -19,6 +22,8 @@ default-members = [
     "games/paddle-ball/desktop",
     "games/tic-tac-toe/core",
     "games/tic-tac-toe/desktop",
+    "games/space-attack/core",
+    "games/space-attack/desktop",
     # __DEFAULT_MEMBERS__
 ]
 exclude = ["templates"]
