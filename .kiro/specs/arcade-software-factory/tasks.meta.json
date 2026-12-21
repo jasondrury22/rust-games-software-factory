@@ -1,0 +1,411 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Edit root `Cargo.toml`: add `# __WORKSPACE_MEMBERS__` and `# __DEFAULT_MEMBERS__` markers, `exclude = [\"templates\"]`, and `proptest` and `wasm-bindgen-test` in `[workspace.dependencies]`; keep existing lints": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821232394
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821243626
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821303771
+      }
+    ],
+    "1.2 Create `.gitattributes` with `*.sh text eol=lf`": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821234305
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821244763
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821304379
+      }
+    ],
+    "2.1 Write `.kiro/steering/arcade-architecture.md` (core purity, `dt` clamp, thin shells, test layers, guardrails)": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821234673
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821309732
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821570680
+      }
+    ],
+    "2.2 Write `.kiro/agents/arcade-builder.json` with `tools` and `allowedTools` and a `games/`-scoped prompt": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821234875
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821310835
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821571441
+      }
+    ],
+    "2.3 Write `.kiro/hooks/core-verify.json` (`PostFileSave`, core-only matcher, clippy and test)": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235010
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821312682
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821572228
+      }
+    ],
+    "3.1 Create `templates/game-skeleton/core` with placeholders, `thiserror`, `proptest` dev-dependency, seeded `Rng`, clamped `tick`, unit, replay and proptest tests, and a Kani harness": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235105
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821316106
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821573119
+      }
+    ],
+    "3.2 Create `templates/game-skeleton/desktop` (macroquad shell mirroring existing games)": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235204
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821580146
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821615947
+      }
+    ],
+    "3.3 Create `templates/game-skeleton/wasm` with `cdylib` and `rlib`, `start()`, `index.html` and a `#[wasm_bindgen_test]` smoke test": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235300
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821582971
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821615294
+      }
+    ],
+    "3.4 Create `specs/_template/spec.md` and `specs/_template/scenarios.md`": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235402
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821317534
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821573738
+      }
+    ],
+    "4. Checkpoint: verify the template compiles": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235497
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821620894
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822014423
+      }
+    ],
+    "5.1 Implement argument parsing, slug validation, `--dry-run` wrapper and preflight checks": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235600
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822020587
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822078988
+      }
+    ],
+    "5.2 Implement branch creation, spec commit and Baseline_SHA capture": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235779
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822083156
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822322138
+      }
+    ],
+    "5.3 Implement deterministic scaffold with placeholder substitution and marker-based member registration": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235877
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822327701
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822440556
+      }
+    ],
+    "5.4 Implement the retrying stage loop with Stage A and Stage B prompts and verification commands": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821235970
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797822447437
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823096416
+      }
+    ],
+    "5.5 Implement the policy gate, commit, push and compare-URL output with no PR calls": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236078
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823101139
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823164478
+      }
+    ],
+    "5.6 Set LF endings and the executable bit (`chmod +x`, `git update-index --chmod=+x` when tracked)": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236181
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823168095
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823189953
+      }
+    ],
+    "6.1 Run `bash -n scripts/factory.sh` and `shellcheck` if available": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236276
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823193013
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823229780
+      }
+    ],
+    "7.1 Extend `ci.yml`: new triggers, fmt/clippy/test, `wasm-test` job with detection, `kani` detection matrix on `@v1`, and the `feat/**` policy job": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236383
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823196787
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823232100
+      }
+    ],
+    "7.2 Create `fuzz.yml` with discovery, cache, time-boxed run, crash artifact upload and clean skip when no targets exist": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236480
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823199711
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823230455
+      }
+    ],
+    "8. Write the operator guide `FACTORY.md`": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236607
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823202121
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823230962
+      }
+    ],
+    "9.1 Run `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`; confirm `git diff --stat -- games/` is empty": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821236759
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823236410
+      },
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823256381
+      }
+    ],
+    "1. Prepare the workspace and git hygiene": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821304515
+      }
+    ],
+    "2. Build the Kiro control plane": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821572403
+      }
+    ],
+    "3. Build templates": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797821616052
+      }
+    ],
+    "5. Write the factory runner `scripts/factory.sh`": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823190071
+      }
+    ],
+    "6. Checkpoint: test the runner": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823229912
+      }
+    ],
+    "7. Update GitHub Actions": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823232208
+      }
+    ],
+    "9. Final verification": [
+      {
+        "executionId": "2012a471-3792-4de5-a8bc-1868e9c83b86",
+        "chatSessionId": "sess_68652910-64c1-4061-a694-dc383e43ac0b",
+        "timestamp": 1797823256525
+      }
+    ]
+  }
+}

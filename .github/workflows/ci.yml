@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
 
 env:
@@ -21,18 +21,118 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install native deps for macroquad
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev
-      - run: cargo fmt --check
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo check -p star-barrage-wasm --target wasm32-unknown-unknown
       - run: cargo check -p paddle-ball-wasm --target wasm32-unknown-unknown
       - run: cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
 
-  kani:
-    name: Kani proofs
+  wasm-test:
+    name: WASM tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: model-checking/kani-github-action@v1.1
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          args: -p tic-tac-toe-core -p paddle-ball-core -p star-barrage-core
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+      - name: Run wasm-pack tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=0
+          for manifest in games/*/wasm/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            if grep -q 'wasm-bindgen-test' "$manifest"; then
+              found=1
+              dir=$(dirname "$manifest")
+              echo "::group::wasm-pack test $dir"
+              (cd "$dir" && wasm-pack test --headless --firefox)
+              echo "::endgroup::"
+            else
+              echo "Skipping $dir: no wasm-bindgen-test dependency"
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No wasm crates declare wasm-bindgen-test; nothing to run."
+          fi
+
+  detect:
+    name: Detect Kani packages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.find.outputs.matrix }}
+      has_kani: ${{ steps.find.outputs.has_kani }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkgs=()
+          for manifest in games/*/core/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            dir=$(dirname "$manifest")
+            if grep -rqF 'cfg(kani)' "$dir/src"; then
+              name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)
+              [ -n "$name" ] && pkgs+=("$name")
+            fi
+          done
+          if [ "${#pkgs[@]}" -eq 0 ]; then
+            echo 'matrix={"pkg":[]}' >> "$GITHUB_OUTPUT"
+            echo 'has_kani=false' >> "$GITHUB_OUTPUT"
+          else
+            json=$(printf '%s\n' "${pkgs[@]}" | jq -R . | jq -sc '{pkg: .}')
+            echo "matrix=$json" >> "$GITHUB_OUTPUT"
+            echo 'has_kani=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  kani:
+    name: Kani proofs (${{ matrix.pkg }})
+    needs: detect
+    if: needs.detect.outputs.has_kani == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: model-checking/kani-github-action@v1
+        with:
+          args: -p ${{ matrix.pkg }}
+
+  policy:
+    name: Protected paths policy
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check protected paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main:refs/remotes/origin/main || true
+          base=$(git merge-base origin/main HEAD)
+          # First commit on the branch (after the merge-base) that touches specs/ is exempt.
+          first_spec=$(git log --reverse --format=%H "$base..HEAD" -- specs/ | head -n1)
+          violations=""
+          for c in $(git rev-list "$base..HEAD"); do
+            [ "$c" = "$first_spec" ] && continue
+            files=$(git diff-tree --no-commit-id --name-only -r -m --root "$c" \
+              | grep -E '^(specs|\.kiro|\.github|scripts|templates)/' || true)
+            if [ -n "$files" ]; then
+              violations+="$c:"$'\n'"$files"$'\n'
+            fi
+          done
+          if [ -n "$violations" ]; then
+            echo "::error::Protected paths changed outside the initial specs commit:"
+            echo "$violations"
+            exit 1
+          fi
+          echo "No protected path violations."
