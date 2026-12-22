@@ -11,7 +11,7 @@ You write a spec. `scripts/factory.sh` has a headless Kiro agent build the game 
 - `main` checked out and equal to the remote's `main` (`git switch main && git pull`). Factory changes (`scripts/`, `.github/`, `.kiro/`, `templates/`) must be merged to `main` through their own pull request first. Otherwise CI's policy job fails on the game branch.
 - A clean working tree. The only changes allowed are under `specs/<game>/`. Delete scratch directories such as test games under `games/`.
 - The agent profile in the kiro-cli V3 format. kiro-cli rewrites an older profile on first use, and that rewrite fails the policy gate. The runner refuses to start until the upgraded profile is committed.
-- Optional: `cargo-kani`, and `wasm-pack` with Firefox. When present, the runner also runs Kani and the wasm smoke test. When missing, it prints a warning and those checks run only in CI.
+- Optional: `cargo-kani`, and `wasm-bindgen-test-runner` (from `cargo install wasm-bindgen-cli --version <wasm-bindgen version in Cargo.lock>`) with Node. When present, the runner also runs Kani and the wasm smoke test. When missing, it prints a warning and those checks run only in CI. The smoke test runs in Node, so it must not require a browser. `wasm-pack` is not used, because version 0.13 cannot read manifests that inherit `license` and other fields from the workspace.
 
 Environment overrides: `FACTORY_REMOTE=<remote>` picks the remote, and `FACTORY_BASE=<branch>` changes the base branch from `main`.
 
@@ -36,8 +36,9 @@ In order, the runner:
 2. Creates `feat/<game>` and commits `specs/<game>/`. That commit is the baseline.
 3. Copies `templates/game-skeleton` to `games/<game>` and adds the three crates to the root `Cargo.toml`. If `games/<game>` already exists, it skips this step.
 4. Runs Stage A (`core`), then Stage B (`desktop` and `wasm`). Each is a fresh `kiro-cli chat --v3 --no-interactive --agent arcade-builder` session. The runner runs fmt, clippy, and test or check itself after each session. It does not trust the agent's report.
-5. Applies the policy gate.
-6. Commits `games/<game>`, `Cargo.toml` and `Cargo.lock`, runs `git push -u <remote> feat/<game>`, and prints a GitHub compare URL. It never creates a PR.
+5. Prints `games/<game>/ASSUMPTIONS.md`, where the agent records each place the spec was ambiguous, contradictory or silent, and what it chose. Read it before opening the PR. The file is committed with the game. If it is missing, the runner warns but continues.
+6. Applies the policy gate.
+7. Commits `games/<game>`, `Cargo.toml` and `Cargo.lock`, runs `git push -u <remote> feat/<game>`, and prints a GitHub compare URL. It never creates a PR.
 
 ### `--dry-run`
 
@@ -45,7 +46,15 @@ Runs the preflight checks and prints the planned actions prefixed with `DRY-RUN:
 
 ### `MAX_RETRIES`
 
-`MAX_RETRIES` is 3 and is a constant at the top of `scripts/factory.sh`. If verification fails, the runner starts a new session, and its prompt includes the last 80 lines of the failure output. After 3 failed sessions in a stage, the runner exits non-zero and commits and pushes nothing. The log path is printed. The branch and any files already written stay in your working tree.
+`MAX_RETRIES` is 3 and is a constant at the top of `scripts/factory.sh`. If verification fails, the runner starts a new session, and its prompt includes the last 80 lines of the failure output. After 3 failed sessions in a stage, the runner exits non-zero and commits and pushes nothing. The branch and any files already written stay in your working tree.
+
+### Logs
+
+Each run writes to `target/factory/<game>-<timestamp>/` (git-ignored), or to `FACTORY_LOG_DIR` if set. For every session N of a stage there are three files: `<stage>.N.prompt` (what the agent was told), `<stage>.N.transcript` (everything the agent printed) and `<stage>.N.verify.log` (the runner's cargo output). Start there when a stage fails.
+
+### Testing the runner
+
+`bash scripts/test-factory.sh` runs the runner against throwaway repos in a temp directory, with stub `kiro-cli`, `cargo`, `cargo-kani`, `wasm-bindgen-test-runner` and `node` commands. It covers argument parsing, every preflight check, a full run, retries, the abort after `MAX_RETRIES`, the policy gate, the assumptions report and compare-URL parsing. CI runs it in the `factory-selftest` job together with `bash -n` and `shellcheck`. Run it after any change to `scripts/factory.sh`.
 
 ### Policy gate
 

@@ -27,7 +27,7 @@ flowchart TD
     F -->|cargo fmt/clippy/test pass| G[Stage B: kiro-cli desktop+wasm, up to 3 tries]
     G -->|fmt/clippy/check pass| H[Policy gate vs Baseline_SHA]
     H -->|clean| I[commit games/game, Cargo.toml, Cargo.lock]
-    I --> J[git push -u origin feat/game]
+    I --> J[git push -u remote feat/game]
     J --> K[print compare URL]
     F -->|3 failures| X[abort, no push]
     G -->|3 failures| X
@@ -62,7 +62,9 @@ Structure: small functions called from `main`, each corresponding to a requireme
 | `preflight` | Check spec file, `kiro-cli` (skipped in dry run), clean tree outside `specs/<game>/`, branch `feat/<game>` absent |
 | `lock_spec` | `git switch -c`, `git add -- specs/<game>`, commit, `BASELINE=$(git rev-parse HEAD)` |
 | `scaffold` | Copy skeleton, `sed` placeholders in `Cargo.toml` and `.rs` files, insert members before markers |
-| `run_stage <name> <prompt_fn> <verify_fn>` | Loop up to `MAX_RETRIES`, pipe prompt to `kiro-cli chat --v3 --no-interactive --agent arcade-builder`, run verify, keep last 80 lines of failure output |
+| `run_stage <name> <prompt_fn> <verify_fn>` | Loop up to `MAX_RETRIES`, pipe prompt to `kiro-cli chat --v3 --no-interactive --agent arcade-builder`, save the prompt and transcript, run verify, keep last 80 lines of failure output |
+| `report_assumptions` | Print `games/<game>/ASSUMPTIONS.md` written by the agent; warn if missing |
+| `resolve_remote`, `check_base_branch` | Choose the push remote; require an up-to-date base branch |
 | `verify_core`, `verify_shells` | The exact cargo commands from Requirements 10 and 11, output captured to a temp file |
 | `policy_gate` | `git diff --name-only $BASELINE` plus `git ls-files --others --exclude-standard`, filtered by Protected_Paths regex |
 | `publish` | Stage, commit, push, print compare URL |
@@ -74,7 +76,9 @@ Implementation notes:
 - Placeholder substitution uses `find ... -type f \( -name '*.rs' -o -name 'Cargo.toml' \)`.
 - Stage prompts are built with heredocs and sent via stdin. Retry prompts append `Previous attempt failed verification. Last output:` followed by the captured tail.
 - A `trap` prints which stage failed. On failure the branch and any partial work remain for inspection; nothing is pushed.
-- Compare URL: parse `git remote get-url origin` for `github.com[:/]owner/repo(.git)?`.
+- Remote: `FACTORY_REMOTE`, else the base branch's upstream remote, else the only remote, else `origin`. Compare URL: parse `git remote get-url <remote>` for `github.com[:/]owner/repo(.git)?`.
+- Logs: `target/factory/<game>-<timestamp>/` (or `FACTORY_LOG_DIR`) holds `<stage>.N.prompt`, `<stage>.N.transcript` and `<stage>.N.verify.log` for every session.
+- `scripts/test-factory.sh` exercises the runner end to end with stub `kiro-cli` and `cargo`; the script only calls `main` when executed, so the test can source its helpers.
 - Shell-injection safety: the slug is validated against the regex before any use, and all expansions are quoted.
 
 ### Kiro control plane
@@ -92,7 +96,7 @@ Implementation notes:
 
 `desktop`: macroquad `main` mirroring `star-barrage/desktop` with `window_conf`, `clock_seed()` using `miniquad::date::now()` and the loop calling `Game::tick(get_frame_time())`.
 
-`wasm`: `crate-type = ["cdylib", "rlib"]` so `wasm-pack test` can link tests, a `#[wasm_bindgen] start()` entry mirroring existing games, `[dev-dependencies] wasm-bindgen-test.workspace = true`, and `tests/smoke.rs` containing `#[wasm_bindgen_test]` that constructs a `Game` and ticks once. `index.html` mirrors existing games.
+`wasm`: `crate-type = ["cdylib", "rlib"]` so the wasm tests can link, a `#[wasm_bindgen] start()` entry mirroring existing games, `[dev-dependencies] wasm-bindgen-test.workspace = true`, and `tests/smoke.rs` containing `#[wasm_bindgen_test]` that constructs a `Game` and ticks once. `index.html` mirrors existing games.
 
 Placeholders `__GAME_SLUG__` and `__GAME_CRATE__` appear only in manifests and `.rs` files, and in `index.html` titles.
 
@@ -109,9 +113,10 @@ Placeholders `__GAME_SLUG__` and `__GAME_CRATE__` appear only in manifests and `
 
 - Triggers: `push` on `main` and `feat/**`, `pull_request`, `workflow_dispatch`.
 - `check`: `cargo fmt --all -- --check`, clippy, test, then the existing wasm `cargo check` steps.
-- `wasm-test`: install `wasm-pack`, a shell step finds `games/*/wasm/Cargo.toml` that contain `wasm-bindgen-test` and runs `wasm-pack test --headless --firefox` in each; none found means success.
+- `wasm-test`: install `wasm-bindgen-cli` at the `wasm-bindgen` version in `Cargo.lock`, then for each `games/*/wasm/Cargo.toml` that contains `wasm-bindgen-test` run `cargo test -p <pkg> --target wasm32-unknown-unknown --tests` with `wasm-bindgen-test-runner` as the target runner (tests run in Node); none found means success. `wasm-pack` 0.13 is not used because it cannot parse workspace-inherited manifest fields.
 - `kani`: a `detect` job outputs a JSON matrix of `-p <pkg>` for `core` crates whose sources contain `cfg(kani)`; the kani job uses `model-checking/kani-github-action@v1` with `args: -p ${{ matrix.pkg }}`. An empty matrix skips the job.
-- `policy`: runs only for `refs/heads/feat/**` pushes; checks out with `fetch-depth: 0`, finds the first commit on the branch since `origin/main` touching `specs/`, then fails if any Protected_Paths file changed in `merge-base..HEAD` excluding that commit.
+- `policy`: runs only for `refs/heads/feat/**` pushes; checks out with `fetch-depth: 0`, finds the first commit on the branch since `origin/main` touching `specs/`, allows only one `specs/<game>/` directory in that commit, and fails if any other Protected_Paths file changed in `merge-base..HEAD`.
+- `factory-selftest`: `bash -n` and `shellcheck` on `scripts/*.sh`, then `bash scripts/test-factory.sh`.
 
 `fuzz.yml`:
 
@@ -134,7 +139,7 @@ Placeholders `__GAME_SLUG__` and `__GAME_CRATE__` appear only in manifests and `
 
 - Every failure exits non-zero with a one-line cause and does not push.
 - Preflight failures leave the repository untouched.
-- Stage failures leave the branch and working tree for debugging and print the log file path.
+- Stage failures leave the branch and working tree for debugging and print the log directory.
 - In dry-run mode, a failed preflight still exits non-zero; passing preflight prints the full planned action list and exits 0.
 - Marker-missing and branch-exists conditions are detected in preflight, before any mutation.
 - Unparseable remote: print generic instructions instead of failing the run after a successful push.

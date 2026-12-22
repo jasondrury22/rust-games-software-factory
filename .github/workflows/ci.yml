@@ -45,11 +45,25 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - uses: jetli/wasm-pack-action@v0.4.0
-        with:
-          version: latest
-      - name: Run wasm-pack tests
+      # wasm-pack 0.13 cannot parse manifests that inherit fields from the
+      # workspace (license.workspace = true), so tests run through cargo with
+      # wasm-bindgen-test-runner. Its version must match wasm-bindgen in Cargo.lock.
+      - name: Install wasm-bindgen-test-runner
         shell: bash
+        run: |
+          set -euo pipefail
+          ver=$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)
+          [ -n "$ver" ] || { echo "::error::wasm-bindgen not found in Cargo.lock"; exit 1; }
+          installed=$(wasm-bindgen-test-runner --version 2>/dev/null || true)
+          if [[ "$installed" == *" $ver"* ]]; then
+            echo "wasm-bindgen-test-runner $ver already installed"
+          else
+            cargo install wasm-bindgen-cli --version "$ver" --locked
+          fi
+      - name: Run wasm tests (Node)
+        shell: bash
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER: wasm-bindgen-test-runner
         run: |
           set -euo pipefail
           found=0
@@ -58,8 +72,9 @@ jobs:
             dir=$(dirname "$manifest")
             if grep -q 'wasm-bindgen-test' "$manifest"; then
               found=1
-              echo "::group::wasm-pack test $dir"
-              (cd "$dir" && wasm-pack test --headless --firefox)
+              name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)
+              echo "::group::cargo test -p $name --target wasm32-unknown-unknown"
+              cargo test -p "$name" --target wasm32-unknown-unknown --tests
               echo "::endgroup::"
             else
               echo "Skipping $dir: no wasm-bindgen-test dependency"
@@ -68,6 +83,25 @@ jobs:
           if [ "$found" -eq 0 ]; then
             echo "No wasm crates declare wasm-bindgen-test; nothing to run."
           fi
+
+  factory-selftest:
+    name: Factory runner self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+      - name: ShellCheck
+        shell: bash
+        run: shellcheck scripts/*.sh
+      - name: Run self-test (stub agent, stub cargo)
+        shell: bash
+        run: bash scripts/test-factory.sh
 
   detect:
     name: Detect Kani packages
