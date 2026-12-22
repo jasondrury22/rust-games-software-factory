@@ -1,0 +1,12 @@
+[package]
+name = "frog-crossing-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+frog-crossing-core = { path = "../core" }
+macroquad.workspace = true
+
+[lints]
+workspace = true

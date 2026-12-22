@@ -258,6 +258,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "frog-crossing-core"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "thiserror",
+]
+
+[[package]]
+name = "frog-crossing-desktop"
+version = "0.1.0"
+dependencies = [
+ "frog-crossing-core",
+ "macroquad",
+]
+
+[[package]]
+name = "frog-crossing-wasm"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "frog-crossing-core",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+ "web-sys",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"

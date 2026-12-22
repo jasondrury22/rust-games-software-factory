@@ -13,6 +13,9 @@ members = [
     "games/space-attack/core",
     "games/space-attack/desktop",
     "games/space-attack/wasm",
+    "games/frog-crossing/core",
+    "games/frog-crossing/desktop",
+    "games/frog-crossing/wasm",
     # __WORKSPACE_MEMBERS__
 ]
 default-members = [
@@ -24,6 +27,8 @@ default-members = [
     "games/tic-tac-toe/desktop",
     "games/space-attack/core",
     "games/space-attack/desktop",
+    "games/frog-crossing/core",
+    "games/frog-crossing/desktop",
     # __DEFAULT_MEMBERS__
 ]
 exclude = ["templates"]
