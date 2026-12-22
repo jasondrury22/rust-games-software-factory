@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "core-verify",
+      "description": "After saving a Rust file under games/<slug>/core/, run clippy and tests. Runs at workspace level because a per-package command that parses the saved path is not portable across bash and PowerShell. Workspace default-members are native crates, so wasm crates are not built. The matcher accepts / and \\ separators and does not match desktop or wasm paths.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|[/\\\\])games[/\\\\][^/\\\\]+[/\\\\]core[/\\\\](.+[/\\\\])?[^/\\\\]+\\.rs$",
+      "action": {
+        "type": "command",
+        "command": "cargo clippy --all-targets -- -D warnings && cargo test"
+      },
+      "timeout": 600
+    }
+  ]
+}

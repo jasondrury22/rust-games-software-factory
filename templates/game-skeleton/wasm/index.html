@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>__GAME_SLUG__</title>
+    <style>
+      body { background: #111; color: #eee; font-family: monospace; text-align: center; }
+      canvas { background: #000; image-rendering: pixelated; display: block; margin: 1em auto; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" width="672" height="768"></canvas>
+    <script type="module">
+      import init, { start } from "./pkg/__GAME_CRATE___wasm.js";
+      await init();
+      start();
+    </script>
+  </body>
+</html>

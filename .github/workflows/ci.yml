@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
 
 env:
@@ -21,18 +21,125 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install native deps for macroquad
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev
-      - run: cargo fmt --check
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo check -p star-barrage-wasm --target wasm32-unknown-unknown
       - run: cargo check -p paddle-ball-wasm --target wasm32-unknown-unknown
       - run: cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
 
-  kani:
-    name: Kani proofs
+  wasm-test:
+    name: WASM tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: model-checking/kani-github-action@v1.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+      - name: Run wasm-pack tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=0
+          for manifest in games/*/wasm/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            dir=$(dirname "$manifest")
+            if grep -q 'wasm-bindgen-test' "$manifest"; then
+              found=1
+              echo "::group::wasm-pack test $dir"
+              (cd "$dir" && wasm-pack test --headless --firefox)
+              echo "::endgroup::"
+            else
+              echo "Skipping $dir: no wasm-bindgen-test dependency"
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No wasm crates declare wasm-bindgen-test; nothing to run."
+          fi
+
+  detect:
+    name: Detect Kani packages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.find.outputs.matrix }}
+      has_kani: ${{ steps.find.outputs.has_kani }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: find
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # Decide which files changed. Empty `changed_known=0` means "run everything".
+          changed_known=0
+          changed=""
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "pull_request" ]; then
+            if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+              # Push to main: compare with the previous tip, if it is reachable.
+              if [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                changed=$(git diff --name-only "$BEFORE" HEAD)
+                changed_known=1
+              fi
+            else
+              # Feature branch or pull request: everything changed since main.
+              git fetch origin main:refs/remotes/origin/main || true
+              if base=$(git merge-base origin/main HEAD 2>/dev/null); then
+                changed=$(git diff --name-only "$base" HEAD)
+                changed_known=1
+              fi
+            fi
+          fi
+          # workflow_dispatch, or a base that cannot be found, runs every crate.
+          pkgs=()
+          for manifest in games/*/core/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            dir=$(dirname "$manifest")
+            if [ "$changed_known" -eq 1 ] && ! printf '%s\n' "$changed" | grep -q "^$dir/"; then
+              echo "Skipping $dir: no changes"
+              continue
+            fi
+            if grep -rqF 'cfg(kani)' "$dir/src"; then
+              name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)
+              [ -n "$name" ] && pkgs+=("$name")
+            fi
+          done
+          if [ "${#pkgs[@]}" -eq 0 ]; then
+            echo 'matrix={"pkg":[]}' >> "$GITHUB_OUTPUT"
+            echo 'has_kani=false' >> "$GITHUB_OUTPUT"
+          else
+            json=$(printf '%s\n' "${pkgs[@]}" | jq -R . | jq -sc '{pkg: .}')
+            echo "matrix=$json" >> "$GITHUB_OUTPUT"
+            echo 'has_kani=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  kani:
+    name: Kani proofs (${{ matrix.pkg }})
+    needs: detect
+    if: needs.detect.outputs.has_kani == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: model-checking/kani-github-action@v1
+        with:
+          args: -p ${{ matrix.pkg }}
+
+  policy:
+    name: Protected paths policy
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
         with:
           args: -p tic-tac-toe-core -p paddle-ball-core -p star-barrage-core

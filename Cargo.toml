@@ -10,6 +10,10 @@ members = [
     "games/tic-tac-toe/core",
     "games/tic-tac-toe/desktop",
     "games/tic-tac-toe/wasm",
+    "games/space-attack/core",
+    "games/space-attack/desktop",
+    "games/space-attack/wasm",
+    # __WORKSPACE_MEMBERS__
 ]
 default-members = [
     "games/star-barrage/core",
@@ -18,7 +22,11 @@ default-members = [
     "games/paddle-ball/desktop",
     "games/tic-tac-toe/core",
     "games/tic-tac-toe/desktop",
+    "games/space-attack/core",
+    "games/space-attack/desktop",
+    # __DEFAULT_MEMBERS__
 ]
+exclude = ["templates"]
 
 [workspace.package]
 edition = "2024"
@@ -30,6 +38,8 @@ macroquad = "0.4"
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+proptest = "1"
+wasm-bindgen-test = "0.3"
 js-sys = "0.3"
 console_error_panic_hook = "0.1"
 web-sys = { version = "0.3", features = [

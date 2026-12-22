@@ -1,0 +1,75 @@
+name: Fuzz
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Max seconds per fuzz target
+        required: false
+        default: '300'
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.find.outputs.matrix }}
+      has_targets: ${{ steps.find.outputs.has_targets }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          items=()
+          for f in games/*/fuzz/fuzz_targets/*.rs; do
+            game=$(echo "$f" | cut -d/ -f2)
+            target=$(basename "$f" .rs)
+            items+=("{\"game\":\"$game\",\"target\":\"$target\"}")
+          done
+          if [ "${#items[@]}" -eq 0 ]; then
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
+            echo 'has_targets=false' >> "$GITHUB_OUTPUT"
+          else
+            joined=$(IFS=,; echo "${items[*]}")
+            echo "matrix={\"include\":[$joined]}" >> "$GITHUB_OUTPUT"
+            echo 'has_targets=true' >> "$GITHUB_OUTPUT"
+          fi
+  fuzz:
+    name: fuzz ${{ matrix.game }}/${{ matrix.target }}
+    needs: discover
+    if: needs.discover.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    env:
+      SECONDS_LIMIT: ${{ inputs.seconds || '300' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Install native deps for macroquad
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libx11-dev libxi-dev libgl1-mesa-dev
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Cache corpus
+        uses: actions/cache@v4
+        with:
+          path: games/${{ matrix.game }}/fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.game }}-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.game }}-${{ matrix.target }}-
+      # libFuzzer exits 0 when -max_total_time is reached and non-zero on a crash.
+      - name: Run fuzz target
+        working-directory: games/${{ matrix.game }}
+        run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=${{ env.SECONDS_LIMIT }}
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.game }}-${{ matrix.target }}
+          path: games/${{ matrix.game }}/fuzz/artifacts/**
+          if-no-files-found: ignore
