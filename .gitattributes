@@ -1,1 +1,5 @@
 *.sh text eol=lf
+# Written with LF by cargo and kiro-cli. Keeping them LF in the working tree
+# stops the "LF will be replaced by CRLF" warnings on Windows checkouts.
+Cargo.lock text eol=lf
+*.json text eol=lf

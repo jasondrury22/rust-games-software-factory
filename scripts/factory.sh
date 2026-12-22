@@ -168,7 +168,7 @@ resolve_remote() {
   done < <(git remote)
   if [[ "${#remotes[@]}" -eq 1 ]]; then
     REMOTE="${remotes[0]}"
-  elif printf '%s\n' "${remotes[@]}" | grep -qx 'origin'; then
+  elif grep -qx 'origin' < <(printf '%s\n' "${remotes[@]}"); then
     REMOTE="origin"
   elif [[ "${#remotes[@]}" -eq 0 ]]; then
     die "no git remote configured; add one or set FACTORY_REMOTE=<name>"
@@ -360,6 +360,17 @@ readonly SCOPE_REMINDER_TAIL='Write only under games/<game>/. Never modify specs
 stage_scope_reminder() {
   echo "${SCOPE_REMINDER_TAIL//<game>/${SLUG}}"
 }
+# Both stages record their spec interpretations in one reviewable file.
+assumptions_instructions() {
+  cat <<EOF
+Record every assumption in games/${SLUG}/ASSUMPTIONS.md. Create the file if it
+does not exist and keep earlier entries. Add a "## $1" section listing each
+place where the spec was ambiguous, contradictory or silent, the spec section
+it concerns, and what you chose. Also note any spec value you found to be wrong.
+If there are none, write "None." under the section. The Runner prints this file
+for review and commits it with the game.
+EOF
+}
 prompt_core() {
   cat <<EOF
 You are implementing Stage A (core) of the game "${SLUG}".
@@ -377,7 +388,9 @@ Required test layers in the core crate:
 
 Follow the architecture steering: no I/O, no clock, seeded Rng, dt clamped to
 MAX_DT at the top of every update. Do not weaken, delete or ignore tests.
-Only touch the core crate in this stage.
+Only touch the core crate in this stage, plus games/${SLUG}/ASSUMPTIONS.md.
+
+$(assumptions_instructions "Stage A (core)")
 
 $(stage_scope_reminder)
 
@@ -400,6 +413,8 @@ needs new behavior, stop and report it. Do not edit the core crate.
 
 Keep the #[wasm_bindgen_test] smoke test in games/${SLUG}/wasm (it builds a
 Game and ticks once).
+
+$(assumptions_instructions "Stage B (desktop, wasm)")
 
 $(stage_scope_reminder)
 
@@ -427,26 +442,37 @@ verify_shells() {
     && { [[ "${HAVE_WASM_TEST}" -eq 0 ]] \
       || (cd "games/${SLUG}/wasm" && wasm-pack test --headless --firefox); }
 }
+# Per-run log directory: prompts, agent transcripts and verification output.
+# Defaults to target/factory/<slug>-<timestamp> (git-ignored, survives reboots).
+# Override with FACTORY_LOG_DIR=<dir>.
 STAGE_LOG_DIR=""
+ensure_log_dir() {
+  if [[ -z "${STAGE_LOG_DIR}" ]]; then
+    STAGE_LOG_DIR="${FACTORY_LOG_DIR:-target/factory/${SLUG}-$(date +%Y%m%d-%H%M%S)}"
+    mkdir -p "${STAGE_LOG_DIR}"
+    echo "Logs: ${STAGE_LOG_DIR}"
+  fi
+}
 # run_stage <name> <prompt_fn> <verify_fn>
 # Up to MAX_RETRIES fresh kiro-cli sessions. Each session is followed by the
 # Runner's own verification; the agent's output never decides success.
+# Files per attempt N: <stage>.N.prompt, <stage>.N.transcript, <stage>.N.verify.log
 run_stage() {
   local name="$1" prompt_fn="$2" verify_fn="$3"
-  local attempt tail_text="" slug_name log prompt_file
+  local attempt tail_text="" slug_name base log prompt_file transcript
   if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "DRY-RUN: ${name}: up to ${MAX_RETRIES} fresh sessions: ${prompt_fn} | kiro-cli chat --v3 --no-interactive --agent arcade-builder"
     echo "DRY-RUN: ${name}: verify with ${verify_fn}; on failure retry with the last 80 lines; abort after ${MAX_RETRIES} failures"
+    echo "DRY-RUN: ${name}: save prompts, transcripts and verify logs under ${FACTORY_LOG_DIR:-target/factory/${SLUG}-<timestamp>}"
     return 0
   fi
-  if [[ -z "${STAGE_LOG_DIR}" ]]; then
-    STAGE_LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/factory-${SLUG}.XXXXXX")"
-  fi
+  ensure_log_dir
   slug_name="$(printf '%s' "${name}" | tr -c 'A-Za-z0-9\n' '-' | sed -e 's/-*$//')"
-  log="${STAGE_LOG_DIR}/${slug_name}.log"
-  prompt_file="${STAGE_LOG_DIR}/${slug_name}.prompt"
-  : > "${log}"
   for ((attempt = 1; attempt <= MAX_RETRIES; attempt++)); do
+    base="${STAGE_LOG_DIR}/${slug_name}.${attempt}"
+    prompt_file="${base}.prompt"
+    transcript="${base}.transcript"
+    log="${base}.verify.log"
     echo "${name}: session ${attempt}/${MAX_RETRIES}"
     {
       "${prompt_fn}"
@@ -454,7 +480,10 @@ run_stage() {
         printf '\nPrevious attempt failed verification. Last output:\n%s\n' "${tail_text}"
       fi
     } > "${prompt_file}"
-    if ! kiro-cli chat --v3 --no-interactive --agent arcade-builder < "${prompt_file}"; then
+    # tee keeps the live output on screen and saves the transcript. With
+    # pipefail the pipeline reports kiro-cli's exit status.
+    if ! kiro-cli chat --v3 --no-interactive --agent arcade-builder < "${prompt_file}" 2>&1 \
+      | tee "${transcript}"; then
       echo "warning: ${name}: kiro-cli session ${attempt} exited non-zero; verifying anyway" >&2
     fi
     # errexit is suspended inside "if", so verify functions chain with &&.
@@ -463,10 +492,26 @@ run_stage() {
       return 0
     fi
     tail_text="$(tail -n 80 "${log}")"
-    echo "${name}: verification failed (attempt ${attempt}/${MAX_RETRIES})" >&2
+    echo "${name}: verification failed (attempt ${attempt}/${MAX_RETRIES}); see ${log}" >&2
   done
-  echo "error: ${name} failed verification after ${MAX_RETRIES} sessions; see ${log}. Nothing committed or pushed." >&2
+  echo "error: ${name} failed verification after ${MAX_RETRIES} sessions; logs in ${STAGE_LOG_DIR}. Nothing committed or pushed." >&2
   exit 1
+}
+
+# Print the agent's recorded assumptions so they are reviewed before the PR.
+report_assumptions() {
+  local file="games/${SLUG}/ASSUMPTIONS.md"
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "DRY-RUN: print ${file} for review"
+    return 0
+  fi
+  if [[ -s "${file}" ]]; then
+    echo "---- ${file} (review before opening the PR) ----"
+    cat "${file}"
+    echo "---- end of ${file} ----"
+  else
+    echo "warning: ${file} is missing or empty; the agent recorded no assumptions" >&2
+  fi
 }
 
 # Print every path changed relative to BASELINE (committed, staged, unstaged,
@@ -498,7 +543,7 @@ policy_gate() { # task 5.5: reject Protected_Paths changes since BASELINE (Req 1
   if [[ "${#violations[@]}" -gt 0 ]]; then
     echo "error: policy gate failed; Protected_Paths changed since ${BASELINE}:" >&2
     printf '  %s\n' "${violations[@]}" >&2
-    if printf '%s\n' "${violations[@]}" | grep -q '^\.kiro/agents/'; then
+    if grep -q '^\.kiro/agents/' < <(printf '%s\n' "${violations[@]}"); then
       echo "hint: kiro-cli may have rewritten the agent profile (a format upgrade, not an agent edit)." >&2
       echo "      Merge the rewritten profile to ${BASE_BRANCH} through its own pull request, then start over from a fresh ${BASE_BRANCH}." >&2
     fi
@@ -546,6 +591,10 @@ compare_url() {
 print_compare_info() {
   local remote_url="" url
   remote_url="$(git remote get-url "${REMOTE}" 2>/dev/null || true)"
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    echo "DRY-RUN: print the compare URL for feat/${SLUG} (nothing was pushed)"
+    return 0
+  fi
   if url="$(compare_url "${remote_url}" "feat/${SLUG}")"; then
     echo "Open a pull request when CI is green:"
     echo "  ${url/compare\/main.../compare/${BASE_BRANCH}...}"
@@ -579,11 +628,17 @@ main() {
   scaffold
   run_stage "Stage A (core)" prompt_core verify_core
   run_stage "Stage B (desktop, wasm)" prompt_shells verify_shells
+  report_assumptions
   policy_gate
   publish
   if [[ "${DRY_RUN}" -eq 1 ]]; then
     echo "DRY-RUN: preflight passed for ${SLUG} (crate ${CRATE})"
+  elif [[ -n "${STAGE_LOG_DIR}" ]]; then
+    echo "Prompts, agent transcripts and verify logs: ${STAGE_LOG_DIR}"
   fi
 }
 
-main "$@"
+# Run only when executed, so scripts/test-factory.sh can source the helpers.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  main "$@"
+fi

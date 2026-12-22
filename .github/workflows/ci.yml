@@ -69,6 +69,25 @@ jobs:
             echo "No wasm crates declare wasm-bindgen-test; nothing to run."
           fi
 
+  factory-selftest:
+    name: Factory runner self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+      - name: ShellCheck
+        shell: bash
+        run: shellcheck scripts/*.sh
+      - name: Run self-test (stub agent, stub cargo)
+        shell: bash
+        run: bash scripts/test-factory.sh
+
   detect:
     name: Detect Kani packages
     runs-on: ubuntu-latest

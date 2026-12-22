@@ -188,10 +188,10 @@ Findings from repository inspection that shape these requirements:
 
 1. WHEN the policy gate passes, THE Runner SHALL stage `games/<game>`, `Cargo.toml` and `Cargo.lock` only.
 2. WHEN files are staged, THE Runner SHALL commit with message `feat(<game>): implement core, desktop, and wasm from spec`.
-3. WHEN the commit succeeds, THE Runner SHALL run `git push -u origin feat/<game>`.
-4. WHEN the push succeeds, THE Runner SHALL print the URL `https://github.com/<owner>/<repo>/compare/main...feat/<game>` derived from the `origin` remote.
+3. WHEN the commit succeeds, THE Runner SHALL run `git push -u <remote> feat/<game>`, where `<remote>` is `FACTORY_REMOTE` if set, otherwise the upstream remote of the base branch, otherwise the only configured remote, otherwise `origin`.
+4. WHEN the push succeeds, THE Runner SHALL print the URL `https://github.com/<owner>/<repo>/compare/main...feat/<game>` derived from that remote.
 5. THE Runner SHALL NOT invoke `gh pr create` or any pull request API.
-6. IF the `origin` remote URL cannot be parsed as a GitHub URL, THEN THE Runner SHALL print the branch name and a generic instruction instead of a URL.
+6. IF the remote URL cannot be parsed as a GitHub URL, THEN THE Runner SHALL print the branch name and a generic instruction instead of a URL.
 
 ### Requirement 14: Git attributes
 
