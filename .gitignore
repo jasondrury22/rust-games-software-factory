@@ -12,3 +12,5 @@ desktop.ini
 .env
 
 # Tracked on purpose: Cargo.lock and .kiro/
+# Backups kiro-cli writes when it upgrades an agent profile
+.kiro/agents/*.bak

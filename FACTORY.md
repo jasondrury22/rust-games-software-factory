@@ -6,9 +6,14 @@ You write a spec. `scripts/factory.sh` has a headless Kiro agent build the game 
 
 - `kiro-cli` in `PATH` (not needed for `--dry-run`).
 - Rust with the WASM target: `rustup target add wasm32-unknown-unknown`.
-- `git`, with a remote named `origin` that points to GitHub. The push and the compare URL use it.
+- `git`, with a remote that points to GitHub. The runner pushes to `FACTORY_REMOTE` if set, otherwise the upstream remote of `main`, otherwise the only remote, otherwise `origin`.
 - Bash. On Windows, run the script from WSL or Git Bash. `.gitattributes` keeps `*.sh` at LF endings.
-- A clean working tree. The only changes allowed are under `specs/<game>/`.
+- `main` checked out and equal to the remote's `main` (`git switch main && git pull`). Factory changes (`scripts/`, `.github/`, `.kiro/`, `templates/`) must be merged to `main` through their own pull request first. Otherwise CI's policy job fails on the game branch.
+- A clean working tree. The only changes allowed are under `specs/<game>/`. Delete scratch directories such as test games under `games/`.
+- The agent profile in the kiro-cli V3 format. kiro-cli rewrites an older profile on first use, and that rewrite fails the policy gate. The runner refuses to start until the upgraded profile is committed.
+- Optional: `cargo-kani`, and `wasm-pack` with Firefox. When present, the runner also runs Kani and the wasm smoke test. When missing, it prints a warning and those checks run only in CI.
+
+Environment overrides: `FACTORY_REMOTE=<remote>` picks the remote, and `FACTORY_BASE=<branch>` changes the base branch from `main`.
 
 ## 1. Author the spec
 
@@ -27,12 +32,12 @@ Game and package names must be original. Do not reuse names of existing commerci
 
 In order, the runner:
 
-1. Runs preflight: the slug is valid, `specs/<game>/spec.md` exists, `kiro-cli` exists, nothing changed outside `specs/<game>/`, and branch `feat/<game>` does not exist.
+1. Runs preflight: the slug is valid, `specs/<game>/spec.md` exists, `kiro-cli` exists, the agent profile is upgraded, a remote can be chosen, `main` is checked out and matches the remote's `main`, nothing changed outside `specs/<game>/`, and branch `feat/<game>` does not exist.
 2. Creates `feat/<game>` and commits `specs/<game>/`. That commit is the baseline.
 3. Copies `templates/game-skeleton` to `games/<game>` and adds the three crates to the root `Cargo.toml`. If `games/<game>` already exists, it skips this step.
 4. Runs Stage A (`core`), then Stage B (`desktop` and `wasm`). Each is a fresh `kiro-cli chat --v3 --no-interactive --agent arcade-builder` session. The runner runs fmt, clippy, and test or check itself after each session. It does not trust the agent's report.
 5. Applies the policy gate.
-6. Commits `games/<game>`, `Cargo.toml` and `Cargo.lock`, runs `git push -u origin feat/<game>`, and prints a GitHub compare URL. It never creates a PR.
+6. Commits `games/<game>`, `Cargo.toml` and `Cargo.lock`, runs `git push -u <remote> feat/<game>`, and prints a GitHub compare URL. It never creates a PR.
 
 ### `--dry-run`
 
@@ -44,11 +49,11 @@ Runs the preflight checks and prints the planned actions prefixed with `DRY-RUN:
 
 ### Policy gate
 
-After Stage B, the runner lists every file changed since the baseline commit (committed, staged, unstaged and untracked). If any is under `specs/`, `.kiro/`, `.github/`, `scripts/` or `templates/`, it prints the paths and exits non-zero without committing or pushing. The agent cannot edit its own rules, the spec or CI. The same check runs in CI on `feat/**` pushes.
+After Stage B, the runner lists every file changed since the baseline commit (committed, staged, unstaged and untracked). If any is under `specs/`, `.kiro/`, `.github/`, `scripts/` or `templates/`, it prints the paths and exits non-zero without committing or pushing. The agent cannot edit its own rules, the spec or CI. The same check runs in CI on `feat/**` pushes. In CI, the first commit that touches `specs/` may change only one `specs/<game>/` directory, and no later commit may change any protected path.
 
 ## 3. Check Actions
 
-Open the Actions tab for `feat/<game>`. CI runs fmt, clippy and tests, the WASM checks and tests, Kani for `core` crates with `#[cfg(kani)]`, and the policy job. Fix failures by editing the code on the branch, or by fixing the spec and rerunning on a new branch.
+Open the Actions tab for `feat/<game>`. CI runs fmt, clippy and tests, the WASM checks and tests, Kani, and the policy job. Kani runs only for `core` crates with `#[cfg(kani)]` whose files changed since `main`. A manual run (`workflow_dispatch`) checks every crate. Fix failures by editing the code on the branch, or by fixing the spec and rerunning on a new branch.
 
 ## 4. Playtest locally
 

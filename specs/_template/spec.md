@@ -92,6 +92,18 @@ Input generators for proptest: <ranges for seeds, dt values and input sequences,
 
 Kani scope (only for bounded discrete state): <state variables, bounds, `#[kani::unwind(N)]`>, or `none`.
 
+## Consistency Checklist
+
+Check every item before running the factory. The Builder_Agent stops or guesses when the spec contradicts itself.
+
+- [ ] Ranges are written as half-open or closed explicitly, for example `[0, FIELD_W)`, and every rule uses the same form.
+- [ ] Every spawn position, start position and respawn position satisfies the bounds invariants (INV-*) at the moment it is created, not only after the first tick.
+- [ ] Every constant used in a rule appears in a table with a value and a unit.
+- [ ] Each expected value in `scenarios.md` follows from the rules and the integration order in section 3. Use a range when a value is hard to compute by hand.
+- [ ] Every random draw states its order and its range, so the same seed gives the same game on every implementation.
+- [ ] Tests can build any state a scenario needs. Add a test constructor (for example `Game::from_layout`) when seeded spawns cannot give an exact outcome.
+- [ ] The public API names that shells and tests depend on are listed.
+
 ## 7. Out of Scope
 
 <Anything a reader might assume but that is not part of this game.>

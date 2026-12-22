@@ -11,6 +11,9 @@ readonly PROTECTED_RE='^(specs|\.kiro|\.github|scripts|templates)/'
 readonly SLUG_RE='^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
 readonly WORKSPACE_MARKER='# __WORKSPACE_MEMBERS__'
 readonly DEFAULT_MARKER='# __DEFAULT_MEMBERS__'
+readonly AGENT_PROFILE='.kiro/agents/arcade-builder.json'
+# Branch the factory must start from. Override with FACTORY_BASE=<branch>.
+readonly BASE_BRANCH="${FACTORY_BASE:-main}"
 
 # Set by parse_args.
 DRY_RUN=0
@@ -18,6 +21,11 @@ SLUG=""
 CRATE=""
 # Set by lock_spec (task 5.2).
 BASELINE=""
+# Set by resolve_remote. Override with FACTORY_REMOTE=<name>.
+REMOTE=""
+# Set by check_optional_tools.
+HAVE_KANI=0
+HAVE_WASM_TEST=0
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -119,7 +127,87 @@ check_clean_tree() {
   if [[ "${#offenders[@]}" -gt 0 ]]; then
     echo "error: changes found outside specs/${SLUG}/:" >&2
     printf '  %s\n' "${offenders[@]}" >&2
+    echo "Commit factory changes to ${BASE_BRANCH} through their own pull request, and delete scratch" >&2
+    echo "directories (for example games/<name>/ left from a test), then re-run." >&2
     exit 1
+  fi
+}
+
+check_agent_profile() {
+  [[ -f "${AGENT_PROFILE}" ]] || die "missing agent profile: ${AGENT_PROFILE}"
+  # kiro-cli rewrites a profile that is not in its V3 format on first use. The
+  # rewrite lands under .kiro/ and trips the policy gate, so require it up front.
+  if ! grep -q '"kiroUpgrade"' "${AGENT_PROFILE}"; then
+    local msg="${AGENT_PROFILE} is not in the kiro-cli V3 format. kiro-cli rewrites it on first use, which fails the policy gate. Run one kiro-cli session with --agent arcade-builder, commit the rewritten profile to ${BASE_BRANCH} through its own pull request, then re-run."
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+      echo "warning: ${msg}" >&2
+    else
+      die "${msg}"
+    fi
+  fi
+}
+
+# Pick the remote to push to: FACTORY_REMOTE, else the base branch's upstream
+# remote, else the only remote, else "origin".
+resolve_remote() {
+  local upstream name
+  local -a remotes=()
+  if [[ -n "${FACTORY_REMOTE:-}" ]]; then
+    git remote get-url "${FACTORY_REMOTE}" >/dev/null 2>&1 \
+      || die "FACTORY_REMOTE=${FACTORY_REMOTE} is not a configured git remote"
+    REMOTE="${FACTORY_REMOTE}"
+    return 0
+  fi
+  upstream="$(git config --get "branch.${BASE_BRANCH}.remote" 2>/dev/null || true)"
+  if [[ -n "${upstream}" && "${upstream}" != "." ]]; then
+    REMOTE="${upstream}"
+    return 0
+  fi
+  while IFS= read -r name; do
+    [[ -n "${name}" ]] && remotes+=("${name}")
+  done < <(git remote)
+  if [[ "${#remotes[@]}" -eq 1 ]]; then
+    REMOTE="${remotes[0]}"
+  elif printf '%s\n' "${remotes[@]}" | grep -qx 'origin'; then
+    REMOTE="origin"
+  elif [[ "${#remotes[@]}" -eq 0 ]]; then
+    die "no git remote configured; add one or set FACTORY_REMOTE=<name>"
+  else
+    die "cannot choose a git remote (found: ${remotes[*]}); set FACTORY_REMOTE=<name>"
+  fi
+}
+
+# The game branch must start from an up-to-date base branch. Otherwise CI sees
+# unrelated commits on the branch and the policy job fails.
+check_base_branch() {
+  local current tracking
+  current="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  if [[ "${current}" != "${BASE_BRANCH}" ]]; then
+    die "run the factory from ${BASE_BRANCH} (current: ${current:-detached HEAD}). Start with: git switch ${BASE_BRANCH} && git pull ${REMOTE} ${BASE_BRANCH}"
+  fi
+  tracking="refs/remotes/${REMOTE}/${BASE_BRANCH}"
+  if ! git show-ref --verify --quiet "${tracking}"; then
+    echo "warning: ${REMOTE}/${BASE_BRANCH} not found locally; cannot confirm ${BASE_BRANCH} is up to date" >&2
+    return 0
+  fi
+  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "${tracking}")" ]]; then
+    die "${BASE_BRANCH} is not at ${REMOTE}/${BASE_BRANCH}. Push or pull first (git fetch ${REMOTE} && git status), so the game branch holds only the spec and the game."
+  fi
+}
+
+# Kani and wasm-pack are optional locally; CI always runs them. Report what
+# will be skipped so a local pass is not mistaken for full coverage.
+check_optional_tools() {
+  if command -v cargo-kani >/dev/null 2>&1; then
+    HAVE_KANI=1
+  else
+    echo "warning: cargo-kani not found; Kani harnesses will run only in CI" >&2
+  fi
+  if command -v wasm-pack >/dev/null 2>&1 \
+    && { command -v firefox >/dev/null 2>&1 || command -v firefox.exe >/dev/null 2>&1; }; then
+    HAVE_WASM_TEST=1
+  else
+    echo "warning: wasm-pack or firefox not found; the wasm smoke test will run only in CI" >&2
   fi
 }
 
@@ -145,9 +233,14 @@ preflight() {
   enter_repo_root
   check_spec_file
   check_kiro_cli
+  check_agent_profile
+  resolve_remote
+  check_base_branch
   check_clean_tree
   check_branch_absent
   check_cargo_markers
+  check_optional_tools
+  echo "Preflight passed: remote ${REMOTE}, base ${BASE_BRANCH}"
 }
 
 # ---------------------------------------------------------------------------
@@ -292,6 +385,7 @@ The Runner verifies your work with:
   cargo fmt --all -- --check
   cargo clippy -p ${SLUG}-core --all-targets -- -D warnings
   cargo test -p ${SLUG}-core
+$(if [[ "${HAVE_KANI}" -eq 1 ]]; then echo "  cargo kani -p ${SLUG}-core"; else echo "CI also runs: cargo kani -p ${SLUG}-core (keep the harnesses small and bounded)"; fi)
 EOF
 }
 prompt_shells() {
@@ -314,6 +408,7 @@ The Runner verifies your work with:
   cargo clippy -p ${SLUG}-desktop -p ${SLUG}-wasm --all-targets -- -D warnings
   cargo check -p ${SLUG}-desktop
   cargo check -p ${SLUG}-wasm --target wasm32-unknown-unknown
+$(if [[ "${HAVE_WASM_TEST}" -eq 1 ]]; then echo "  (cd games/${SLUG}/wasm && wasm-pack test --headless --firefox)"; else echo "CI also runs: wasm-pack test --headless --firefox in games/${SLUG}/wasm"; fi)
 EOF
 }
 # Each verify function runs every command (stopping at the first failure) and
@@ -321,13 +416,16 @@ EOF
 verify_core() {
   cargo fmt --all -- --check \
     && cargo clippy -p "${SLUG}-core" --all-targets -- -D warnings \
-    && cargo test -p "${SLUG}-core"
+    && cargo test -p "${SLUG}-core" \
+    && { [[ "${HAVE_KANI}" -eq 0 ]] || cargo kani -p "${SLUG}-core"; }
 }
 verify_shells() {
   cargo fmt --all -- --check \
     && cargo clippy -p "${SLUG}-desktop" -p "${SLUG}-wasm" --all-targets -- -D warnings \
     && cargo check -p "${SLUG}-desktop" \
-    && cargo check -p "${SLUG}-wasm" --target wasm32-unknown-unknown
+    && cargo check -p "${SLUG}-wasm" --target wasm32-unknown-unknown \
+    && { [[ "${HAVE_WASM_TEST}" -eq 0 ]] \
+      || (cd "games/${SLUG}/wasm" && wasm-pack test --headless --firefox); }
 }
 STAGE_LOG_DIR=""
 # run_stage <name> <prompt_fn> <verify_fn>
@@ -400,6 +498,10 @@ policy_gate() { # task 5.5: reject Protected_Paths changes since BASELINE (Req 1
   if [[ "${#violations[@]}" -gt 0 ]]; then
     echo "error: policy gate failed; Protected_Paths changed since ${BASELINE}:" >&2
     printf '  %s\n' "${violations[@]}" >&2
+    if printf '%s\n' "${violations[@]}" | grep -q '^\.kiro/agents/'; then
+      echo "hint: kiro-cli may have rewritten the agent profile (a format upgrade, not an agent edit)." >&2
+      echo "      Merge the rewritten profile to ${BASE_BRANCH} through its own pull request, then start over from a fresh ${BASE_BRANCH}." >&2
+    fi
     echo "Nothing committed or pushed." >&2
     exit 1
   fi
@@ -443,14 +545,14 @@ compare_url() {
 
 print_compare_info() {
   local remote_url="" url
-  remote_url="$(git remote get-url origin 2>/dev/null || true)"
+  remote_url="$(git remote get-url "${REMOTE}" 2>/dev/null || true)"
   if url="$(compare_url "${remote_url}" "feat/${SLUG}")"; then
     echo "Open a pull request when CI is green:"
-    echo "  ${url}"
+    echo "  ${url/compare\/main.../compare/${BASE_BRANCH}...}"
   else
     echo "Pushed branch: feat/${SLUG}"
-    echo "Could not derive a GitHub compare URL from the origin remote."
-    echo "Open a pull request from feat/${SLUG} into main on your git host."
+    echo "Could not derive a GitHub compare URL from the ${REMOTE} remote."
+    echo "Open a pull request from feat/${SLUG} into ${BASE_BRANCH} on your git host."
   fi
 }
 
@@ -464,7 +566,7 @@ publish() { # task 5.5: stage, commit, push, print compare URL (Req 13)
     die "nothing to commit for ${SLUG}; nothing pushed"
   fi
   run git commit -m "feat(${SLUG}): implement core, desktop, and wasm from spec" -- "${paths[@]}"
-  run git push -u origin "${branch}"
+  run git push -u "${REMOTE}" "${branch}"
   print_compare_info
 }
 # ---------------------------------------------------------------------------
