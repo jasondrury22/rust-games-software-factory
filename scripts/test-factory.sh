@@ -13,7 +13,8 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/factory-selftest.XXXXXX")"
 trap 'rm -rf "${WORK}"' EXIT
 
-readonly SLUG=demo-run
+# Not readonly: compare_url_of sources factory.sh, which assigns SLUG.
+SLUG=demo-run
 STUBS="${WORK}/stubs"
 STATE="${WORK}/state"
 OUT="${WORK}/out"
@@ -145,6 +146,7 @@ file_has() { grep -qF -- "$2" "$1" 2>/dev/null; }
 file_lacks() { ! grep -qF -- "$2" "$1" 2>/dev/null; }
 branch_absent() { ! git -C "$1" show-ref --verify --quiet "refs/heads/feat/${SLUG}"; }
 remote_has_branch() { git --git-dir="$1" show-ref --verify --quiet "refs/heads/feat/${SLUG}"; }
+remote_lacks_branch() { ! remote_has_branch "$1"; }
 commits_on_branch() { [[ "$(git -C "$1" rev-list --count "main..feat/${SLUG}")" -eq "$2" ]]; }
 # Every file in the last commit is under games/<slug>/ or is Cargo.toml/Cargo.lock.
 last_commit_scoped() {
@@ -261,7 +263,7 @@ check "three failed verifications exit 1" rc_is 1
 check "stops after MAX_RETRIES sessions" count_is kiro.count 3
 check "abort message names the stage" out_has "Stage A (core) failed verification after 3 sessions"
 check "abort commits only the spec" commits_on_branch "${repo}" 1
-check "abort pushes nothing" bash -c '! git --git-dir="$1" show-ref --verify --quiet "refs/heads/feat/$2"' _ "${WORK}/remote-abort.git" "${SLUG}"
+check "abort pushes nothing" remote_lacks_branch "${WORK}/remote-abort.git"
 
 echo "# policy gate"
 new_repo policy
@@ -270,7 +272,7 @@ run_factory "${repo}" "${SLUG}"
 check "protected path change exits 1" rc_is 1
 check "violating path is listed" out_has ".kiro/agents/arcade-builder.json"
 check "profile rewrite hint is printed" out_has "hint: kiro-cli may have rewritten the agent profile"
-check "policy failure pushes nothing" bash -c '! git --git-dir="$1" show-ref --verify --quiet "refs/heads/feat/$2"' _ "${WORK}/remote-policy.git" "${SLUG}"
+check "policy failure pushes nothing" remote_lacks_branch "${WORK}/remote-policy.git"
 
 new_repo nonotes
 KIRO_MODE=no-notes
@@ -279,8 +281,17 @@ check "missing ASSUMPTIONS.md does not block the run" rc_is 0
 check "missing ASSUMPTIONS.md is reported" out_has "ASSUMPTIONS.md is missing or empty"
 
 echo "# compare URL parsing"
-url_is() { [[ "$(cd "${SRC}" && bash -c 'source scripts/factory.sh && compare_url "$1" feat/x' _ "$1")" == "$2" ]]; }
-url_rejected() { ! (cd "${SRC}" && bash -c 'source scripts/factory.sh && compare_url "$1" feat/x' _ "$1" >/dev/null); }
+# Source the runner in a subshell (it runs main only when executed) and call
+# compare_url directly.
+compare_url_of() {
+  (
+    # shellcheck source=/dev/null
+    source "${SRC}/scripts/factory.sh"
+    compare_url "$1" feat/x
+  )
+}
+url_is() { [[ "$(compare_url_of "$1")" == "$2" ]]; }
+url_rejected() { ! compare_url_of "$1" >/dev/null; }
 check "https remote" url_is "https://github.com/o/r.git" "https://github.com/o/r/compare/main...feat/x"
 check "https remote with token" url_is "https://user:tok@github.com/o/r" "https://github.com/o/r/compare/main...feat/x"
 check "scp-style ssh remote" url_is "git@github.com:o/r.git" "https://github.com/o/r/compare/main...feat/x"
