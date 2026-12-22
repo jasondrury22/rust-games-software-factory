@@ -47,9 +47,9 @@ jobs:
           found=0
           for manifest in games/*/wasm/Cargo.toml; do
             [ -f "$manifest" ] || continue
+            dir=$(dirname "$manifest")
             if grep -q 'wasm-bindgen-test' "$manifest"; then
               found=1
-              dir=$(dirname "$manifest")
               echo "::group::wasm-pack test $dir"
               (cd "$dir" && wasm-pack test --headless --firefox)
               echo "::endgroup::"
