@@ -11,7 +11,7 @@ You write a spec. `scripts/factory.sh` has a headless Kiro agent build the game 
 - `main` checked out and equal to the remote's `main` (`git switch main && git pull`). Factory changes (`scripts/`, `.github/`, `.kiro/`, `templates/`) must be merged to `main` through their own pull request first. Otherwise CI's policy job fails on the game branch.
 - A clean working tree. The only changes allowed are under `specs/<game>/`. Delete scratch directories such as test games under `games/`.
 - The agent profile in the kiro-cli V3 format. kiro-cli rewrites an older profile on first use, and that rewrite fails the policy gate. The runner refuses to start until the upgraded profile is committed.
-- Optional: `cargo-kani`, and `wasm-pack` with Firefox. When present, the runner also runs Kani and the wasm smoke test. When missing, it prints a warning and those checks run only in CI.
+- Optional: `cargo-kani`, and `wasm-bindgen-test-runner` (from `cargo install wasm-bindgen-cli --version <wasm-bindgen version in Cargo.lock>`) with Node. When present, the runner also runs Kani and the wasm smoke test. When missing, it prints a warning and those checks run only in CI. The smoke test runs in Node, so it must not require a browser. `wasm-pack` is not used, because version 0.13 cannot read manifests that inherit `license` and other fields from the workspace.
 
 Environment overrides: `FACTORY_REMOTE=<remote>` picks the remote, and `FACTORY_BASE=<branch>` changes the base branch from `main`.
 
@@ -54,7 +54,7 @@ Each run writes to `target/factory/<game>-<timestamp>/` (git-ignored), or to `FA
 
 ### Testing the runner
 
-`bash scripts/test-factory.sh` runs the runner against throwaway repos in a temp directory, with stub `kiro-cli`, `cargo`, `cargo-kani`, `wasm-pack` and `firefox` commands. It covers argument parsing, every preflight check, a full run, retries, the abort after `MAX_RETRIES`, the policy gate, the assumptions report and compare-URL parsing. CI runs it in the `factory-selftest` job together with `bash -n` and `shellcheck`. Run it after any change to `scripts/factory.sh`.
+`bash scripts/test-factory.sh` runs the runner against throwaway repos in a temp directory, with stub `kiro-cli`, `cargo`, `cargo-kani`, `wasm-bindgen-test-runner` and `node` commands. It covers argument parsing, every preflight check, a full run, retries, the abort after `MAX_RETRIES`, the policy gate, the assumptions report and compare-URL parsing. CI runs it in the `factory-selftest` job together with `bash -n` and `shellcheck`. Run it after any change to `scripts/factory.sh`.
 
 ### Policy gate
 

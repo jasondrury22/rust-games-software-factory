@@ -195,7 +195,7 @@ check_base_branch() {
   fi
 }
 
-# Kani and wasm-pack are optional locally; CI always runs them. Report what
+# Kani and the wasm test runner are optional locally; CI always runs them. Report what
 # will be skipped so a local pass is not mistaken for full coverage.
 check_optional_tools() {
   if command -v cargo-kani >/dev/null 2>&1; then
@@ -203,11 +203,14 @@ check_optional_tools() {
   else
     echo "warning: cargo-kani not found; Kani harnesses will run only in CI" >&2
   fi
-  if command -v wasm-pack >/dev/null 2>&1 \
-    && { command -v firefox >/dev/null 2>&1 || command -v firefox.exe >/dev/null 2>&1; }; then
+  # wasm-pack 0.13 cannot parse manifests with workspace-inherited fields, so
+  # the smoke test runs through cargo with wasm-bindgen-test-runner (in Node).
+  if command -v wasm-bindgen-test-runner >/dev/null 2>&1 \
+    && { command -v node >/dev/null 2>&1 || command -v node.exe >/dev/null 2>&1; }; then
     HAVE_WASM_TEST=1
   else
-    echo "warning: wasm-pack or firefox not found; the wasm smoke test will run only in CI" >&2
+    echo "warning: wasm-bindgen-test-runner or node not found; the wasm smoke test will run only in CI" >&2
+    echo "         (install with: cargo install wasm-bindgen-cli --version <wasm-bindgen version in Cargo.lock>)" >&2
   fi
 }
 
@@ -423,7 +426,7 @@ The Runner verifies your work with:
   cargo clippy -p ${SLUG}-desktop -p ${SLUG}-wasm --all-targets -- -D warnings
   cargo check -p ${SLUG}-desktop
   cargo check -p ${SLUG}-wasm --target wasm32-unknown-unknown
-$(if [[ "${HAVE_WASM_TEST}" -eq 1 ]]; then echo "  (cd games/${SLUG}/wasm && wasm-pack test --headless --firefox)"; else echo "CI also runs: wasm-pack test --headless --firefox in games/${SLUG}/wasm"; fi)
+$(if [[ "${HAVE_WASM_TEST}" -eq 1 ]]; then echo "  cargo test -p ${SLUG}-wasm --target wasm32-unknown-unknown --tests  (runner: wasm-bindgen-test-runner, in Node)"; else echo "CI also runs: cargo test -p ${SLUG}-wasm --target wasm32-unknown-unknown --tests with wasm-bindgen-test-runner (in Node, so the smoke test must not require a browser)"; fi)
 EOF
 }
 # Each verify function runs every command (stopping at the first failure) and
@@ -440,7 +443,8 @@ verify_shells() {
     && cargo check -p "${SLUG}-desktop" \
     && cargo check -p "${SLUG}-wasm" --target wasm32-unknown-unknown \
     && { [[ "${HAVE_WASM_TEST}" -eq 0 ]] \
-      || (cd "games/${SLUG}/wasm" && wasm-pack test --headless --firefox); }
+      || CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
+        cargo test -p "${SLUG}-wasm" --target wasm32-unknown-unknown --tests; }
 }
 # Per-run log directory: prompts, agent transcripts and verification output.
 # Defaults to target/factory/<slug>-<timestamp> (git-ignored, survives reboots).

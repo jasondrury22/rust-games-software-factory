@@ -96,7 +96,7 @@ Implementation notes:
 
 `desktop`: macroquad `main` mirroring `star-barrage/desktop` with `window_conf`, `clock_seed()` using `miniquad::date::now()` and the loop calling `Game::tick(get_frame_time())`.
 
-`wasm`: `crate-type = ["cdylib", "rlib"]` so `wasm-pack test` can link tests, a `#[wasm_bindgen] start()` entry mirroring existing games, `[dev-dependencies] wasm-bindgen-test.workspace = true`, and `tests/smoke.rs` containing `#[wasm_bindgen_test]` that constructs a `Game` and ticks once. `index.html` mirrors existing games.
+`wasm`: `crate-type = ["cdylib", "rlib"]` so the wasm tests can link, a `#[wasm_bindgen] start()` entry mirroring existing games, `[dev-dependencies] wasm-bindgen-test.workspace = true`, and `tests/smoke.rs` containing `#[wasm_bindgen_test]` that constructs a `Game` and ticks once. `index.html` mirrors existing games.
 
 Placeholders `__GAME_SLUG__` and `__GAME_CRATE__` appear only in manifests and `.rs` files, and in `index.html` titles.
 
@@ -113,7 +113,7 @@ Placeholders `__GAME_SLUG__` and `__GAME_CRATE__` appear only in manifests and `
 
 - Triggers: `push` on `main` and `feat/**`, `pull_request`, `workflow_dispatch`.
 - `check`: `cargo fmt --all -- --check`, clippy, test, then the existing wasm `cargo check` steps.
-- `wasm-test`: install `wasm-pack`, a shell step finds `games/*/wasm/Cargo.toml` that contain `wasm-bindgen-test` and runs `wasm-pack test --headless --firefox` in each; none found means success.
+- `wasm-test`: install `wasm-bindgen-cli` at the `wasm-bindgen` version in `Cargo.lock`, then for each `games/*/wasm/Cargo.toml` that contains `wasm-bindgen-test` run `cargo test -p <pkg> --target wasm32-unknown-unknown --tests` with `wasm-bindgen-test-runner` as the target runner (tests run in Node); none found means success. `wasm-pack` 0.13 is not used because it cannot parse workspace-inherited manifest fields.
 - `kani`: a `detect` job outputs a JSON matrix of `-p <pkg>` for `core` crates whose sources contain `cfg(kani)`; the kani job uses `model-checking/kani-github-action@v1` with `args: -p ${{ matrix.pkg }}`. An empty matrix skips the job.
 - `policy`: runs only for `refs/heads/feat/**` pushes; checks out with `fetch-depth: 0`, finds the first commit on the branch since `origin/main` touching `specs/`, allows only one `specs/<game>/` directory in that commit, and fails if any other Protected_Paths file changed in `merge-base..HEAD`.
 - `factory-selftest`: `bash -n` and `shellcheck` on `scripts/*.sh`, then `bash scripts/test-factory.sh`.

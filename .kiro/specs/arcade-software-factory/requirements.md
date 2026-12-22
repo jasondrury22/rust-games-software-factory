@@ -210,10 +210,10 @@ Findings from repository inspection that shape these requirements:
 1. THE CI_Workflow SHALL trigger on `push` to `main` and `feat/**`, on `pull_request`, and on `workflow_dispatch`.
 2. THE CI_Workflow SHALL run `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
 3. THE CI_Workflow SHALL continue to run the existing `cargo check --target wasm32-unknown-unknown` steps for Existing_Games.
-4. THE CI_Workflow SHALL run `wasm-pack test --headless --firefox` for each `wasm` crate that declares `wasm-bindgen-test`.
+4. THE CI_Workflow SHALL run the `#[wasm_bindgen_test]` tests, through `cargo test --target wasm32-unknown-unknown` with `wasm-bindgen-test-runner`, for each `wasm` crate that declares `wasm-bindgen-test`.
 5. THE CI_Workflow SHALL run `model-checking/kani-github-action@v1` for each `core` crate containing `#[cfg(kani)]`.
 6. WHEN a push targets a `feat/**` branch, THE CI_Workflow SHALL fail a policy job if any Protected_Paths file changed in a commit other than the first commit that touches `specs/`.
-7. WHERE a `wasm` crate does not declare `wasm-bindgen-test`, THE CI_Workflow SHALL skip its `wasm-pack test` step without failing.
+7. WHERE a `wasm` crate does not declare `wasm-bindgen-test`, THE CI_Workflow SHALL skip its wasm test step without failing.
 
 ### Requirement 16: Fuzz workflow
 

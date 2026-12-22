@@ -3,7 +3,7 @@
 #
 # Builds throwaway git repos (with a local bare repo as the remote) in a temp
 # directory and runs the runner against them. kiro-cli, cargo, cargo-kani,
-# wasm-pack and firefox are replaced by stubs on PATH, so no agent, Rust build
+# wasm-bindgen-test-runner and node are replaced by stubs on PATH, so no agent, Rust build
 # or network access is needed. The real repository is only read.
 #
 # Usage: bash scripts/test-factory.sh
@@ -50,7 +50,7 @@ EOF
   # CARGO_FAIL_FIRST verifications fail there.
   cat > "${STUBS}/cargo" <<'EOF'
 #!/usr/bin/env bash
-echo "$*" >> "${STATE}/cargo.calls"
+echo "$* runner=${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER:-none}" >> "${STATE}/cargo.calls"
 if [ "${1:-}" = fmt ]; then
   n=$(( $(cat "${STATE}/verify.count" 2>/dev/null || echo 0) + 1 ))
   echo "${n}" > "${STATE}/verify.count"
@@ -62,12 +62,9 @@ fi
 echo "stub cargo $*"
 EOF
 
-  cat > "${STUBS}/wasm-pack" <<'EOF'
-#!/usr/bin/env bash
-echo "$*" >> "${STATE}/wasm-pack.calls"
-EOF
-  printf '#!/usr/bin/env bash\nexit 0\n' > "${STUBS}/cargo-kani"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "${STUBS}/firefox"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "${STUBS}/cargo-kani"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "${STUBS}/wasm-bindgen-test-runner"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "${STUBS}/node"
   chmod +x "${STUBS}"/*
 }
 
@@ -245,7 +242,7 @@ check "Stage B verify log is saved" log_file_exists "${repo}" "Stage-B*.1.verify
 check "transcript holds the agent output" grep -rqF "stub kiro-cli session 1" "${repo}/target/factory"
 check "log dir is git-ignored" [ -z "$(git -C "${repo}" status --porcelain --untracked-files=all -- target)" ]
 check "Kani runs when cargo-kani is present" file_has "${STATE}/cargo.calls" "kani -p ${SLUG}-core"
-check "wasm smoke test runs when wasm-pack and firefox are present" file_has "${STATE}/wasm-pack.calls" "test --headless --firefox"
+check "wasm smoke test runs when wasm-bindgen-test-runner and node are present" file_has "${STATE}/cargo.calls" "test -p ${SLUG}-wasm --target wasm32-unknown-unknown --tests runner=wasm-bindgen-test-runner"
 
 echo "# retries"
 new_repo retry
