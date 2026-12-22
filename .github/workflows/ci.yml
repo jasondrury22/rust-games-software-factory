@@ -24,9 +24,17 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
-      - run: cargo check -p star-barrage-wasm --target wasm32-unknown-unknown
-      - run: cargo check -p paddle-ball-wasm --target wasm32-unknown-unknown
-      - run: cargo check -p tic-tac-toe-wasm --target wasm32-unknown-unknown
+      - name: Check every wasm crate for wasm32
+        shell: bash
+        run: |
+          set -euo pipefail
+          for manifest in games/*/wasm/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)
+            echo "::group::cargo check -p $name"
+            cargo check -p "$name" --target wasm32-unknown-unknown
+            echo "::endgroup::"
+          done
 
   wasm-test:
     name: WASM tests
@@ -142,4 +150,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          args: -p tic-tac-toe-core -p paddle-ball-core -p star-barrage-core
+          fetch-depth: 0
+      - name: Check protected paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          protected='^(specs|\.kiro|\.github|scripts|templates)/'
+          git fetch origin main:refs/remotes/origin/main || true
+          base=$(git merge-base origin/main HEAD)
+          # The first commit on the branch that touches specs/ is the spec
+          # baseline. In that commit only files under specs/<one game>/ are allowed.
+          first_spec=$(git log --reverse --format=%H "$base..HEAD" -- specs/ | head -n1)
+          spec_dir=""
+          violations=""
+          for c in $(git rev-list --reverse "$base..HEAD"); do
+            files=$(git diff-tree --no-commit-id --name-only -r -m --root "$c" \
+              | grep -E "$protected" || true)
+            [ -n "$files" ] || continue
+            if [ "$c" = "$first_spec" ]; then
+              spec_dir=$(printf '%s\n' "$files" | grep -E '^specs/[^/]+/' | head -n1 | cut -d/ -f1-2 || true)
+              if [ -n "$spec_dir" ]; then
+                files=$(printf '%s\n' "$files" | grep -vE "^${spec_dir}/" || true)
+              fi
+              [ -n "$files" ] || continue
+            fi
+            violations+="$c:"$'\n'"$files"$'\n'
+          done
+          if [ -n "$violations" ]; then
+            echo "::error::Protected paths changed outside the spec baseline commit (allowed there: ${spec_dir:-specs/<game>}/ only):"
+            echo "$violations"
+            echo "Factory changes (scripts/, .github/, .kiro/, templates/) must be merged to main before running the factory."
+            exit 1
+          fi
+          echo "No protected path violations (spec baseline: ${first_spec:-none}, ${spec_dir:-no spec dir})."
