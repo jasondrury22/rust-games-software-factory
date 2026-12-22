@@ -69,14 +69,44 @@ jobs:
       has_kani: ${{ steps.find.outputs.has_kani }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: find
         shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          # Decide which files changed. Empty `changed_known=0` means "run everything".
+          changed_known=0
+          changed=""
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "pull_request" ]; then
+            if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
+              # Push to main: compare with the previous tip, if it is reachable.
+              if [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                changed=$(git diff --name-only "$BEFORE" HEAD)
+                changed_known=1
+              fi
+            else
+              # Feature branch or pull request: everything changed since main.
+              git fetch origin main:refs/remotes/origin/main || true
+              if base=$(git merge-base origin/main HEAD 2>/dev/null); then
+                changed=$(git diff --name-only "$base" HEAD)
+                changed_known=1
+              fi
+            fi
+          fi
+          # workflow_dispatch, or a base that cannot be found, runs every crate.
           pkgs=()
           for manifest in games/*/core/Cargo.toml; do
             [ -f "$manifest" ] || continue
             dir=$(dirname "$manifest")
+            if [ "$changed_known" -eq 1 ] && ! printf '%s\n' "$changed" | grep -q "^$dir/"; then
+              echo "Skipping $dir: no changes"
+              continue
+            fi
             if grep -rqF 'cfg(kani)' "$dir/src"; then
               name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$manifest" | head -n1)
               [ -n "$name" ] && pkgs+=("$name")
